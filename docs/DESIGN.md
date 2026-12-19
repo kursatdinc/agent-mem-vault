@@ -39,9 +39,11 @@ Precedence: built-in defaults < config file < environment variables.
 - Config file: `$AGENT_MEM_VAULT_CONFIG`, else `~/.config/agent-mem-vault/config.yaml`.
 - Env: `AGENT_MEM_VAULT_VAULT` (vault path), `AGENT_MEM_VAULT_DEFAULT_NAMESPACE`,
   `AGENT_MEM_VAULT_REDACT_SECRETS` (`true`/`false`).
-- A tool call or CLI listing without a namespace uses `project/<basename of the git root>` of the
-  process's working directory (the rule the hooks use); `default_namespace` applies only outside a git
-  work tree.
+- A tool call or CLI listing without a namespace uses `project/<basename of the main work tree>` of the
+  process's working directory, the first entry of `git worktree list`, so a linked worktree shares its
+  repository's namespace (the rule the hooks use); `default_namespace` applies only outside a git work
+  tree. Decision: the namespace names the repository, not the checkout; branches of one repository are
+  told apart by the lines of its `threads` card, and a worktree's records outlive the worktree.
 
 ```yaml
 vault: ~/path/to/vault          # required (or env)
@@ -301,8 +303,8 @@ marked in search output.
   hub title takes the namespace of the folder's newest record, else the one its cards name.
   Decision: a removed file that git never tracked is left out of an autocommit instead of failing it.
 - `hook session-start|stop --client claude|codex` (feature `hooks`): prints the hook payload
-  (session-start: the project brief for the namespace derived from the git root basename as
-  `project/<basename>`, the cwd basename outside a git work tree; stop: a nudge to update the companion
+  (session-start: the project brief for `project/<basename of the main work tree>`, nothing outside a
+  git work tree, which is no project; stop: a nudge to update the companion
   cards, `threads` only when a thread opened or closed, and to record a decision or risk only when one
   was made or verified). `hook print-config --client ...` prints
   the settings snippet to install; the CLI never edits client settings itself.

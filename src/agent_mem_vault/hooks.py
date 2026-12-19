@@ -36,10 +36,6 @@ def run_hook(action: str, client: str) -> int:
     return 0
 
 
-def namespace_for(cwd: Path) -> str:
-    return repo_namespace(cwd) or f"project/{cwd.name}"
-
-
 def print_config(client: str) -> str:
     """The settings snippet for a client. The CLI never edits client settings itself."""
     command = f"agent-mem-vault hook %s --client {client}"
@@ -61,7 +57,9 @@ def _run_event(action: str, client: str) -> str:
         return ""
     payload = _read_payload()
     cwd = Path(payload["cwd"]) if isinstance(payload.get("cwd"), str) and payload["cwd"] else Path.cwd()
-    namespace = namespace_for(cwd)
+    namespace = repo_namespace(cwd)
+    if namespace is None:
+        return ""
     store = open_store(config)
     if action == "session-start":
         return _session_start(client, _capped(format_brief(store.get_project_brief(namespace))))
@@ -96,16 +94,17 @@ def _session_start(client: str, context: str) -> str:
 
 
 def _git_state_changed(vault: Vault, cwd: Path, namespace: str) -> bool:
-    """True once per change of (HEAD, working tree status); outside a git work tree there is no state to compare."""
+    """True once per change of (HEAD, working tree status) of this worktree; outside a work tree there is none."""
     if not git.inside_work_tree(cwd):
         return False
+    worktree = hashlib.sha1(git.run_git(cwd, "rev-parse", "--show-toplevel").encode()).hexdigest()[:12]
     try:
         head = git.run_git(cwd, "rev-parse", "HEAD")
     except git.GitError:
         head = "no-commits"
     status = "\n".join(sorted(git.run_git(cwd, "status", "--porcelain").splitlines()))
     signature = f"{head}:{hashlib.sha1(status.encode()).hexdigest()}"
-    marker = vault.state_dir / "state" / f"stop-{namespace_slug(namespace)}"
+    marker = vault.state_dir / "state" / f"stop-{namespace_slug(namespace)}-{worktree}"
     if marker.is_file() and marker.read_text(encoding="utf-8") == signature:
         return False
     vault.ensure_state()

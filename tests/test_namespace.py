@@ -29,6 +29,24 @@ def test_a_tool_call_without_namespace_lands_in_the_git_root_namespace_of_the_se
     assert brief.startswith("**Project brief for project/harbor-api**\n\n## Active records\n- [note] Repo note - id ")
 
 
+def test_a_linked_worktree_shares_the_namespace_of_its_main_work_tree(tmp_path, repo):
+    subprocess.run(
+        ["git", "-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "i"],
+        cwd=repo,
+        check=True,
+    )
+    worktree = tmp_path / "feat-login"
+    subprocess.run(["git", "worktree", "add", "-q", "-b", "feat/login", str(worktree)], cwd=repo, check=True)
+
+    async def scenario(session):
+        await call(session, "save_context", agent="a", title="Worktree note", content="c")
+        return await call(session, "list_contexts", namespace="project/harbor-api")
+
+    listed = run_session(tmp_path / "server", scenario, "default_namespace: fallback\n", cwd=worktree)
+
+    assert listed.startswith("1. [note] (project/harbor-api) Worktree note - a - ")
+
+
 def test_outside_a_git_repository_the_configured_default_namespace_applies(tmp_path):
     plain = tmp_path / "plain"
     plain.mkdir()

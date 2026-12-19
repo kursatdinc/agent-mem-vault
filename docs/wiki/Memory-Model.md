@@ -78,7 +78,8 @@ is its own commit in the vault repository, so any of it can be reverted.
 ## Several agents, several machines
 
 - Claude Code and Codex read and write the same namespace. Without a `namespace` argument a call uses
-  `project/<git root name>` of the directory the server runs in, so both agents land in the same place.
+  `project/<repo name>`, the folder name of the main checkout of the repository the server runs in, so
+  both agents, in any worktree of it, land in the same place.
 - Writes take an exclusive file lock and replace files atomically, so two agents writing at once never
   lose a write. A lock held for more than five seconds is a clear error.
 - To continue on another machine, push a wip branch and keep its line in the threads card; with the
