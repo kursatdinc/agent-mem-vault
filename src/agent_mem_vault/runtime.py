@@ -8,16 +8,22 @@ from agent_mem_vault.vault import Vault
 
 
 def repo_namespace(cwd: Path) -> str | None:
-    """`project/<basename of the main work tree>` for a directory inside a git work tree, else None.
+    """`project/<repository name>` for a directory inside a git work tree, else None.
 
-    The main work tree is the first entry of `git worktree list`, so every linked worktree of a repository
-    resolves to the same namespace as its main checkout.
+    The name comes from the first entry of `git worktree list`, so every linked worktree of a repository
+    resolves to the same namespace as its main checkout. When that entry is a bare repository, the name is
+    its folder without `.git`, or its parent folder for a hidden one such as `.bare`.
     """
+    if not git.inside_work_tree(cwd):
+        return None
     try:
-        listing = git.run_git(cwd, "worktree", "list", "--porcelain")
+        first, *rest = git.run_git(cwd, "worktree", "list", "--porcelain").splitlines()
     except git.GitError:
         return None
-    return f"project/{Path(listing.splitlines()[0].removeprefix('worktree ')).name}"
+    main = Path(first.removeprefix("worktree "))
+    if rest[:1] == ["bare"]:
+        return f"project/{main.parent.name if main.name.startswith('.') else main.name.removesuffix('.git')}"
+    return f"project/{main.name}"
 
 
 def open_vault(config: Config) -> Vault:

@@ -15,11 +15,12 @@ A linked git worktree uses its repository's namespace.
   entry of `git worktree list`) instead of the top level of the current checkout. Before, every linked
   worktree opened a namespace of its own named after its folder, so the decisions, risks and cards
   written there never reached the repository's brief and were stranded once the worktree was removed.
-  Records already saved under a worktree namespace stay there until moved.
+  Records already saved under a worktree namespace stay there until moved. A worktree of a bare
+  repository takes the bare folder's name without `.git`, or its parent's for a hidden one such as `.bare`.
 - The hooks do nothing outside a git work tree. Before, `hook session-start` opened
   `project/<folder name>` for whatever directory a session started in (a home directory, say).
 - `hook stop` keeps its change marker per worktree, so sessions in two worktrees of one repository do
-  not set off each other's nudge.
+  not set off each other's nudge. The first stop after the upgrade nudges once, as the marker is new.
 
 ## [2.6.1] - 2026-11-23
 

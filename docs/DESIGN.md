@@ -40,7 +40,8 @@ Precedence: built-in defaults < config file < environment variables.
 - Env: `AGENT_MEM_VAULT_VAULT` (vault path), `AGENT_MEM_VAULT_DEFAULT_NAMESPACE`,
   `AGENT_MEM_VAULT_REDACT_SECRETS` (`true`/`false`).
 - A tool call or CLI listing without a namespace uses `project/<basename of the main work tree>` of the
-  process's working directory, the first entry of `git worktree list`, so a linked worktree shares its
+  process's working directory, the first entry of `git worktree list` (for a bare repository its folder
+  name without `.git`, or its parent's for a hidden one such as `.bare`), so a linked worktree shares its
   repository's namespace (the rule the hooks use); `default_namespace` applies only outside a git work
   tree. Decision: the namespace names the repository, not the checkout; branches of one repository are
   told apart by the lines of its `threads` card, and a worktree's records outlive the worktree.

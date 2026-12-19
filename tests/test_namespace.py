@@ -3,8 +3,11 @@ import subprocess
 import pytest
 
 from agent_mem_vault.cli import main
+from agent_mem_vault.runtime import repo_namespace
 from agent_mem_vault.store import Store
 from mcp_session import call, run_session
+
+EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
 
 @pytest.fixture
@@ -45,6 +48,32 @@ def test_a_linked_worktree_shares_the_namespace_of_its_main_work_tree(tmp_path, 
     listed = run_session(tmp_path / "server", scenario, "default_namespace: fallback\n", cwd=worktree)
 
     assert listed.startswith("1. [note] (project/harbor-api) Worktree note - a - ")
+
+
+@pytest.mark.parametrize(
+    ("bare_dir", "expected"), [("harbor-api.git", "harbor-api"), ("harbor-api/.bare", "harbor-api")]
+)
+def test_a_worktree_of_a_bare_repository_is_named_after_the_repository(tmp_path, bare_dir, expected):
+    bare = tmp_path / bare_dir
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(bare)], check=True)
+    commit = subprocess.run(
+        ["git", "-c", "user.name=T", "-c", "user.email=t@example.com", "commit-tree", "-m", "i", EMPTY_TREE],
+        cwd=bare,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    worktree = tmp_path / "checkouts" / "feat-login"
+    subprocess.run(["git", "worktree", "add", "-q", "-b", "feat/login", str(worktree), commit], cwd=bare, check=True)
+
+    assert repo_namespace(worktree) == f"project/{expected}"
+
+
+def test_a_directory_that_is_no_work_tree_has_no_repository_namespace(repo):
+    bare = repo.parent / "mirror.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True)
+
+    assert (repo_namespace(repo / ".git"), repo_namespace(bare)) == (None, None)
 
 
 def test_outside_a_git_repository_the_configured_default_namespace_applies(tmp_path):
