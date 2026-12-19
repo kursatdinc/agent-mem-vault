@@ -88,15 +88,26 @@ def test_session_start_for_codex_prints_plain_text(hooks_vault, repo, monkeypatc
     assert out == brief_of(snapshot) + "\n"
 
 
-def test_outside_a_git_repository_the_namespace_falls_back_to_the_cwd_basename(
-    hooks_vault, tmp_path, monkeypatch, capsys
+def test_session_start_in_a_linked_worktree_prints_the_brief_of_its_main_work_tree(
+    hooks_vault, repo, tmp_path, monkeypatch, capsys
 ):
+    snapshot = save_snapshot(hooks_vault, "project/demo-repo")
+    worktree = tmp_path / "feat-login"
+    git(repo, "worktree", "add", "-q", "-b", "feat/login", str(worktree))
+
+    _, out, _ = run_cli(monkeypatch, capsys, ["hook", "session-start", "--client", "codex"], {"cwd": str(worktree)})
+
+    assert out == brief_of(snapshot) + "\n"
+
+
+def test_session_start_prints_nothing_outside_a_git_repository(hooks_vault, tmp_path, monkeypatch, capsys):
     plain = tmp_path / "plain-dir"
     plain.mkdir()
+    save_snapshot(hooks_vault, "project/plain-dir")
 
-    _, out, _ = run_cli(monkeypatch, capsys, ["hook", "session-start", "--client", "codex"], {"cwd": str(plain)})
+    result = run_cli(monkeypatch, capsys, ["hook", "session-start", "--client", "codex"], {"cwd": str(plain)})
 
-    assert out == "**Project brief for project/plain-dir**\n\nNo saved memory found for namespace: project/plain-dir\n"
+    assert result == (0, "", "")
 
 
 def test_the_session_context_is_capped_at_9000_characters(hooks_vault, repo, monkeypatch, capsys):
@@ -135,19 +146,18 @@ def test_every_failure_still_exits_zero_with_the_reason_on_stderr(hooks_vault, r
     monkeypatch.delenv("AGENT_MEM_VAULT_VAULT")
     no_vault_setting = run_cli(monkeypatch, capsys, argv, {"cwd": str(repo)})
     monkeypatch.setenv("AGENT_MEM_VAULT_VAULT", str(hooks_vault.root))
-    monkeypatch.chdir(tmp_path)
+    monkeypatch.chdir(repo)
     garbage_payload = run_cli(monkeypatch, capsys, argv, raw="not json")
 
     assert missing_vault == (
         0,
         "",
-        "agent-mem-vault: hook session-start skipped: "
-        f"vault path is not a directory: {tmp_path / 'missing-vault'}\n",
+        f"agent-mem-vault: hook session-start skipped: vault path is not a directory: {tmp_path / 'missing-vault'}\n",
     )
     assert no_vault_setting[0:2] == (0, "")
     assert "vault is not configured" in no_vault_setting[2]
     assert garbage_payload[0] == 0
-    assert garbage_payload[1].endswith(f"No saved memory found for namespace: project/{tmp_path.name}\n")
+    assert garbage_payload[1].endswith("No saved memory found for namespace: project/demo-repo\n")
 
 
 def test_stop_nudges_once_per_git_state_change(hooks_vault, repo, monkeypatch, capsys):
@@ -169,12 +179,27 @@ def test_stop_nudges_once_per_git_state_change(hooks_vault, repo, monkeypatch, c
     assert dirtied == (0, block, "")
     assert dirtied_again == (0, "", "")
     assert committed == (0, block, "")
-    assert (hooks_vault.root / ".agent-mem-vault" / "state" / "stop-project-demo-repo").is_file()
+    assert len(list((hooks_vault.root / ".agent-mem-vault" / "state").glob("stop-project-demo-repo-*"))) == 1
 
 
-def test_stop_for_codex_prints_the_block_json_and_respects_an_active_stop_hook(
-    hooks_vault, repo, monkeypatch, capsys
+def test_stop_keeps_a_separate_state_for_each_worktree_of_one_repository(
+    hooks_vault, repo, tmp_path, monkeypatch, capsys
 ):
+    argv = ["hook", "stop", "--client", "claude"]
+    worktree = tmp_path / "feat-login"
+    git(repo, "worktree", "add", "-q", "-b", "feat/login", str(worktree))
+
+    main_first = run_cli(monkeypatch, capsys, argv, {"cwd": str(repo)})
+    worktree_first = run_cli(monkeypatch, capsys, argv, {"cwd": str(worktree)})
+    main_again = run_cli(monkeypatch, capsys, argv, {"cwd": str(repo)})
+    worktree_again = run_cli(monkeypatch, capsys, argv, {"cwd": str(worktree)})
+
+    block = json.dumps({"decision": "block", "reason": STOP_NUDGE_TEXT}) + "\n"
+    assert (main_first, worktree_first) == ((0, block, ""), (0, block, ""))
+    assert (main_again, worktree_again) == ((0, "", ""), (0, "", ""))
+
+
+def test_stop_for_codex_prints_the_block_json_and_respects_an_active_stop_hook(hooks_vault, repo, monkeypatch, capsys):
     argv = ["hook", "stop", "--client", "codex"]
 
     reentrant = run_cli(monkeypatch, capsys, argv, {"cwd": str(repo), "stop_hook_active": True})
@@ -237,6 +262,7 @@ def test_session_start_finishes_within_the_hook_timeout_on_a_5000_record_vault(t
     config_file.write_text(HOOKS_ON, encoding="utf-8")
     payload = json.dumps({"cwd": str(tmp_path / "p1")})
     (tmp_path / "p1").mkdir()
+    git(tmp_path / "p1", "init", "-q", "-b", "main")
     environment = {
         "PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin",
         "AGENT_MEM_VAULT_VAULT": str(vault_root),

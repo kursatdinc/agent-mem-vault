@@ -6,6 +6,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-19
+
+A linked git worktree uses its repository's namespace.
+
+### Changed
+- A call without a namespace, and the hooks, resolve `project/<name>` from the main work tree (the first
+  entry of `git worktree list`) instead of the top level of the current checkout. Before, every linked
+  worktree opened a namespace of its own named after its folder, so the decisions, risks and cards
+  written there never reached the repository's brief and were stranded once the worktree was removed.
+  Records already saved under a worktree namespace stay there until moved. A worktree of a bare
+  repository takes the bare folder's name without `.git`, or its parent's for a hidden one such as `.bare`.
+- The hooks do nothing outside a git work tree. Before, `hook session-start` opened
+  `project/<folder name>` for whatever directory a session started in (a home directory, say).
+- `hook stop` keeps its change marker per worktree, so sessions in two worktrees of one repository do
+  not set off each other's nudge. The first stop after the upgrade nudges once, as the marker is new.
+
 ## [2.6.1] - 2026-11-23
 
 The server answers its client again when `git` reads stdin.
@@ -268,7 +284,8 @@ First stable release.
 - Release pipeline: pushing a `vX.Y.Z` tag builds the sdist and wheel, attaches them to a GitHub
   release, and publishes to PyPI through Trusted Publishing. See `docs/RELEASING.md`.
 
-[Unreleased]: https://github.com/kursatdinc/agent-mem-vault/compare/v2.6.1...HEAD
+[Unreleased]: https://github.com/kursatdinc/agent-mem-vault/compare/v2.7.0...HEAD
+[2.7.0]: https://github.com/kursatdinc/agent-mem-vault/compare/v2.6.1...v2.7.0
 [2.6.1]: https://github.com/kursatdinc/agent-mem-vault/compare/v2.6.0...v2.6.1
 [2.6.0]: https://github.com/kursatdinc/agent-mem-vault/compare/v2.5.0...v2.6.0
 [2.5.0]: https://github.com/kursatdinc/agent-mem-vault/compare/v2.4.0...v2.5.0

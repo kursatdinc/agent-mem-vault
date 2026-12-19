@@ -5,8 +5,8 @@ the `receipts` feature. Memory content is written in English; every tool descrip
 
 Conventions:
 
-- `namespace` is optional everywhere. It defaults to `project/<git root name>` of the directory the
-  server runs in, and to `default_namespace` from the
+- `namespace` is optional everywhere. It defaults to `project/<repo name>` (the main checkout's folder name,
+  shared by every linked worktree) of the directory the server runs in, and to `default_namespace` from the
   [configuration](https://github.com/kursatdinc/agent-mem-vault/wiki/Configuration) outside a git
   work tree. Max 100 characters.
 - Every id parameter (`id`, `supersedes`) takes the full id or a unique prefix of at least eight

@@ -28,7 +28,7 @@ companion:
 | Key | Environment variable | Default | Meaning |
 |---|---|---|---|
 | `vault` | `AGENT_MEM_VAULT_VAULT` | none, required | Path of the vault folder. `~` is expanded. |
-| `default_namespace` | `AGENT_MEM_VAULT_DEFAULT_NAMESPACE` | `default` | Namespace for a call without one, when the server runs outside a git work tree. Inside one, such a call uses `project/<git root name>`. |
+| `default_namespace` | `AGENT_MEM_VAULT_DEFAULT_NAMESPACE` | `default` | Namespace for a call without one, when the server runs outside a git work tree. Inside one, such a call uses `project/<main checkout folder name>`, the same for every linked worktree. |
 | `redact_secrets` | `AGENT_MEM_VAULT_REDACT_SECRETS` | `true` | Redact token, key and password patterns before anything is written. Accepts `true` or `false`. |
 | `features.visibility` | none | `true` | `private` records stay out of the brief and of listings unless `include_private` is passed. |
 | `features.receipts` | none | `false` | Adds the `receipt` kind and the `write_receipt` tool. |
@@ -70,9 +70,10 @@ both cards. See [Memory Model](https://github.com/kursatdinc/agent-mem-vault/wik
 
 `agent-mem-vault hook session-start --client claude|codex` prints the project brief (capped at 9000
 characters, keeping a closing `Consolidation due` line) for the namespace
-`project/<git root folder name>`. `hook stop` prints a nudge to update the companion cards and to
-record a decision or risk only when one was made or verified, once per change in the working tree,
-and stays silent outside a git work tree or when the client says a stop hook is already active. With
+`project/<main checkout folder name>`, shared by every linked worktree of the repository. `hook stop`
+prints a nudge to update the companion cards and to record a decision or risk only when one was made
+or verified, once per change in the working tree of each worktree. Both stay silent outside a git work
+tree or when the client says a stop hook is already active. With
 the feature off both print nothing and exit 0. `hook print-config` works either way. Every hook path exits 0 on error and logs the reason to stderr,
 so a hook never blocks your session.
 
