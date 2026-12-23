@@ -46,9 +46,11 @@ the path. Fix the note in Obsidian and run `doctor` again. The server never modi
 ## What is a namespace? What should I use?
 
 A namespace groups records, usually one per repository: `project/<repo name>`. Records of other
-namespaces are never mixed in. If a call omits it, the server uses `project/<repo name>`, the folder
-name of the main checkout of the repository it runs in, so every linked worktree of a repository shares
-one namespace; outside a git work tree the `default_namespace` setting applies.
+namespaces are never mixed in; only `search_memory` offers some, in a section of their own, when no
+record of the searched namespace holds every query word. If a call omits it, the server uses
+`project/<repo name>`, the folder name of the main checkout of the repository it runs in, so every linked
+worktree of a repository shares one namespace; outside a git work tree the `default_namespace` setting
+applies.
 
 ## Where did handoffs go?
 

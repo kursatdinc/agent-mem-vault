@@ -157,6 +157,8 @@ related memories by meaning, while this project matches stemmed keywords in titl
 - Every listing line ends with `id <8 characters>`, and every id parameter takes that prefix.
 - Free-text search is stemmed, so "caching" finds "cache" and "cached". Search and listings leave
   out superseded and resolved records unless `include_closed` is passed.
+- When no record of the namespace holds every query word, `search_memory` offers its closest partial
+  matches and, in a separate section, up to 3 full matches from other namespaces.
 - Memory content is written in English.
 
 Every parameter is documented in the

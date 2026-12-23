@@ -21,7 +21,8 @@ from agent_mem_vault.store import Store
 from agent_mem_vault.vault import RevisionConflict, VaultError
 
 ENGLISH = " Memory content is written in English."
-PARTIAL_MATCHES = "No record holds every word; closest partial matches:"
+PARTIAL_MATCHES = "No record in this namespace holds every word; closest partial matches:"
+ELSEWHERE_MATCHES = "Full matches from other namespaces (records of another project):"
 SIMILAR_RECORDS = (
     "Active records on a similar subject; if this one replaces one, call update_memory with its id in supersedes:"
 )
@@ -192,25 +193,37 @@ def create_server(store: Store) -> MCPServer:
         records = store.list_contexts(namespace, agent, tags, kind, limit, include_private, include_closed)
         return format_records(records, store.visibility_filter) if records else "No saved context yet."
 
-    @tool("search_memory", "Search saved memory by text and filters.")
+    @tool(
+        "search_memory",
+        "Search saved memory by text and filters. When no record of the namespace holds every query word, the reply "
+        "lists its closest partial matches and, in a separate section, up to 3 records of other namespaces that "
+        "hold every word.",
+    )
     def search_memory(
         namespace: Namespace = None,
         query: _optional_text("content", "Optional case-insensitive text query") = None,
         agent: OptionalAgent = None,
         tags: Tags = None,
         kind: FilterKind = None,
-        limit: Annotated[float | None, Field(description="Maximum number of items to return, default: 10")] = None,
+        limit: Annotated[
+            float | None, Field(description="Maximum number of items to return per section, default: 10")
+        ] = None,
         include_private: IncludePrivate = False,
         include_closed: IncludeClosed = False,
     ) -> str:
-        records = store.search_memory(namespace, query, agent, tags, kind, limit, include_private, include_closed)
+        filters = (agent, tags, kind, limit, include_private, include_closed)
+        records = store.search_memory(namespace, query, *filters)
         if records:
             return format_records(records, store.visibility_filter)
+        sections = []
         if query:
-            partial = store.search_partial(query, namespace, agent, tags, kind, limit, include_private, include_closed)
-            if partial:
-                return f"{PARTIAL_MATCHES}\n{format_records(partial, store.visibility_filter)}"
-        return "No matching memory found."
+            for heading, found in (
+                (PARTIAL_MATCHES, store.search_partial(query, namespace, *filters)),
+                (ELSEWHERE_MATCHES, store.search_elsewhere(query, namespace, *filters)),
+            ):
+                if found:
+                    sections.append(f"{heading}\n{format_records(found, store.visibility_filter)}")
+        return "\n\n".join(sections) or "No matching memory found."
 
     @tool("create_snapshot", "Save a durable snapshot summary for a namespace.")
     def create_snapshot(

@@ -181,6 +181,15 @@ agent-written: true
   the exact rule answered 72% and the retry raised that to 89%; filler removal alone answered no more. A
   query that is an id prefix (8+ hex digits and dashes) is looked up as an id first, because search lines
   show ids and models paste them back.
+- Decision: when no record of the searched namespace holds every query word, the tool also reads the other
+  namespaces and adds up to 3 of their full matches under
+  `Full matches from other namespaces (records of another project):`, after the partial matches or alone
+  when there are none. Of 44 distinct empty queries in 189 real searches, 12 had their best match in another
+  namespace, such as a decision saved under a sibling repository. The section holds full matches only,
+  because half matches from every namespace would be noise, and it is ranked and filtered (agent, tags, kind,
+  private, closed) like the exact search. It never appears next to a full match of the searched namespace.
+  The id lookup, the similar records of `save_memory`, the brief and the CLI's `search` stay inside one
+  namespace.
 - Decision: `aliases` (Obsidian's own property, so `[[alias]]` links resolve in Obsidian too) carry the
   other names the user uses for a subject, an acronym or an old product name. A lexical search misses
   those without embeddings; an alias hit ranks between a title hit and a content hit.

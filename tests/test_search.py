@@ -174,6 +174,112 @@ def test_the_search_tool_offers_labelled_partial_matches_only_when_no_record_hol
 
     assert replies["exact"].startswith("1. [note] (p) Alpha beta - a - ")
     assert replies["partial"].startswith(
-        "No record holds every word; closest partial matches:\n1. [note] (p) Alpha beta - a - "
+        "No record in this namespace holds every word; closest partial matches:\n1. [note] (p) Alpha beta - a - "
     )
     assert replies["none"] == "No matching memory found."
+
+
+def without_dates(reply):
+    return [line.split(" - ")[0] for line in reply.splitlines()]
+
+
+def test_the_search_tool_adds_full_matches_of_other_namespaces_only_when_the_searched_one_has_none(tmp_path):
+    async def scenario(session):
+        for namespace, title in (
+            ("harbor", "Crane schedule"),
+            ("harbor", "Crane rental"),
+            ("lagoon", "Crane schedule freeze"),
+            ("lagoon", "Freeze window"),
+        ):
+            await call(session, "save_context", agent="a", title=title, content="x", namespace=namespace)
+        return {
+            "full": await call(session, "search_memory", namespace="harbor", query="crane schedule"),
+            "partial": await call(session, "search_memory", namespace="harbor", query="crane schedule freeze"),
+            "nothing": await call(session, "search_memory", namespace="harbor", query="freeze window"),
+            "half_elsewhere": await call(session, "search_memory", namespace="harbor", query="freeze pelican"),
+            "no_query": await call(session, "search_memory", namespace="empty"),
+        }
+
+    replies = run_session(tmp_path, scenario)
+
+    assert without_dates(replies["full"]) == ["1. [note] (harbor) Crane schedule"]
+    assert without_dates(replies["partial"]) == [
+        "No record in this namespace holds every word; closest partial matches:",
+        "1. [note] (harbor) Crane schedule",
+        "",
+        "Full matches from other namespaces (records of another project):",
+        "1. [note] (lagoon) Crane schedule freeze",
+    ]
+    assert without_dates(replies["nothing"]) == [
+        "Full matches from other namespaces (records of another project):",
+        "1. [note] (lagoon) Freeze window",
+    ]
+    assert replies["half_elsewhere"] == "No matching memory found."
+    assert replies["no_query"] == "No matching memory found."
+
+
+def test_matches_elsewhere_are_the_three_best_ones_and_a_lower_limit_still_holds(store):
+    store.save_context(agent="a", title="Plain", content="crane", namespace="lagoon")
+    store.save_context(agent="a", title="Crane plan", content="crane", namespace="quarry")
+    store.save_context(agent="a", title="Crane", content="x", namespace="lagoon")
+    store.save_context(agent="a", title="Notes", content="crane crane", namespace="orchard")
+    store.save_context(agent="a", title="Crane here", content="crane crane", namespace="harbor")
+
+    found = store.search_elsewhere("cranes", namespace="harbor", limit=10)
+
+    assert [(record.namespace, record.title) for record in found] == [
+        ("quarry", "Crane plan"),
+        ("lagoon", "Crane"),
+        ("orchard", "Notes"),
+    ]
+    assert titles(store.search_elsewhere("cranes", namespace="harbor", limit=1)) == ["Crane plan"]
+
+
+def test_a_search_elsewhere_keeps_every_filter(store):
+    def save(title, agent="a", kind="decision", tags=("dock",)):
+        return store.save_memory(
+            agent=agent, kind=kind, title=title, content="crane", tags=list(tags), namespace="lagoon"
+        )
+
+    save("Kept")
+    save("Other agent", agent="b")
+    save("Other kind", kind="risk")
+    save("Other tag", tags=("yard",))
+    store.update_memory(save("Private").id, visibility="private")
+    store.update_memory(save("Closed").id, status="superseded")
+    filters = {"namespace": "harbor", "agent": "a", "kind": "decision", "tags": ["dock"]}
+
+    assert titles(store.search_elsewhere("crane", **filters)) == ["Kept"]
+    assert titles(store.search_elsewhere("crane", **filters, include_private=True)) == ["Private", "Kept"]
+    assert titles(store.search_elsewhere("crane", **filters, include_closed=True)) == ["Closed", "Kept"]
+
+
+def test_the_search_tool_does_not_look_up_an_id_in_other_namespaces(tmp_path):
+    async def scenario(session):
+        saved = await call(session, "save_context", agent="a", title="Crane", content="x", namespace="lagoon")
+        short_id = saved.rsplit(" ", 1)[1][:8]
+        return [
+            await call(session, "search_memory", namespace=namespace, query=short_id)
+            for namespace in ("lagoon", "harbor")
+        ]
+
+    at_home, elsewhere = run_session(tmp_path, scenario)
+
+    assert without_dates(at_home) == ["1. [note] (lagoon) Crane"]
+    assert elsewhere == "No matching memory found."
+
+
+def test_the_brief_and_the_similar_records_stay_in_their_namespace_when_another_one_matches(tmp_path):
+    async def scenario(session):
+        fields = {"agent": "a", "kind": "decision", "title": "Crane schedule", "content": "x"}
+        await call(session, "save_memory", **fields, namespace="lagoon")
+        return {
+            "saved": await call(session, "save_memory", **fields, namespace="harbor"),
+            "brief": await call(session, "get_project_brief", namespace="quarry"),
+        }
+
+    replies = run_session(tmp_path, scenario)
+
+    assert "\n" not in replies["saved"]
+    assert replies["saved"].startswith("Memory saved with ID: ")
+    assert replies["brief"] == "**Project brief for quarry**\n\nNo saved memory found for namespace: quarry"
