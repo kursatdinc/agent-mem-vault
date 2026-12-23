@@ -6,6 +6,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-24
+
+A search that finds no full match in its namespace also looks in the others.
+
+### Added
+- When no record of the searched namespace holds every query word, `search_memory` adds up to 3 records of
+  other namespaces that do, best first, under `Full matches from other namespaces (records of another
+  project):` (`Store.search_elsewhere`). The section follows the partial matches, or stands alone when there
+  are none, and keeps the kind, tags, agent, private and closed filters. Before, a decision saved under a
+  sibling repository was not found from this one. A search with a full match replies as before.
+
+### Changed
+- The heading of the partial matches reads `No record in this namespace holds every word; closest partial
+  matches:` instead of `No record holds every word; closest partial matches:`, as a record of another
+  namespace may hold them all.
+- `limit` of `search_memory` applies to each section of the reply.
+
 ## [2.7.0] - 2026-12-19
 
 A linked git worktree uses its repository's namespace.
@@ -284,7 +301,8 @@ First stable release.
 - Release pipeline: pushing a `vX.Y.Z` tag builds the sdist and wheel, attaches them to a GitHub
   release, and publishes to PyPI through Trusted Publishing. See `docs/RELEASING.md`.
 
-[Unreleased]: https://github.com/kursatdinc/agent-mem-vault/compare/v2.7.0...HEAD
+[Unreleased]: https://github.com/kursatdinc/agent-mem-vault/compare/v2.8.0...HEAD
+[2.8.0]: https://github.com/kursatdinc/agent-mem-vault/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/kursatdinc/agent-mem-vault/compare/v2.6.1...v2.7.0
 [2.6.1]: https://github.com/kursatdinc/agent-mem-vault/compare/v2.6.0...v2.6.1
 [2.6.0]: https://github.com/kursatdinc/agent-mem-vault/compare/v2.5.0...v2.6.0

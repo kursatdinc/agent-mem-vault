@@ -144,21 +144,26 @@ newest record.
 | `agent` | string | no | Agent that wrote the record. |
 | `tags` | list of strings | no | |
 | `kind` | enum | no | One of the active kinds. |
-| `limit` | number | no | |
+| `limit` | number | no | Applies to each section of the reply. |
 | `include_private` | boolean | no | Default false. |
 | `include_closed` | boolean | no | Default false. True also returns superseded and resolved records. |
 
 Returns numbered lines or `No matching memory found.`
 
-Two cases change the rule above:
+Three cases change the rule above:
 
 - A query that is an id prefix (8 or more hex digits and dashes) returns the records whose id starts
   with it, so an id pasted into the search box finds its record. A hex-looking query that matches no
-  id is searched as text.
-- When no record holds every query word, the search retries without filler words (`why`, `did`,
+  id is searched as text. An id is only looked up in the searched namespace; `get_memory` finds it in any.
+- When no record of the namespace holds every query word, the search retries without filler words (`why`, `did`,
   `the`, ...) and offers the records holding at least half of the remaining words, best first, under
-  `No record holds every word; closest partial matches:`. A record holding more of the words ranks
-  above one that only repeats a word. With no such record the reply is `No matching memory found.`
+  `No record in this namespace holds every word; closest partial matches:`. A record holding more of the
+  words ranks above one that only repeats a word.
+- In that same case the search also looks in the other namespaces, with the same filters, and adds up to 3
+  records that hold every query word, best first, under
+  `Full matches from other namespaces (records of another project):`. Each line names its namespace. The
+  section stands alone when the searched namespace has no partial match, and partial matches of other
+  namespaces are never offered. With neither section the reply is `No matching memory found.`
 
 ### get_memory
 

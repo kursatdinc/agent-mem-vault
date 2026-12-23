@@ -56,6 +56,7 @@ LIFECYCLES = {"decision": ("accepted", "superseded"), "risk": ("open", "mitigate
 CLOSED_BY_SUPERSEDE = {"decision": "superseded", "risk": "resolved"}
 MIN_ID_PREFIX = 8
 SIMILAR_LIMIT = 3
+ELSEWHERE_LIMIT = 3
 _ID_PREFIX = re.compile(r"[0-9a-f-]+")
 CONSOLIDATION_AGE = timedelta(days=7)
 CONSOLIDATION_DUE = "Consolidation due: "
@@ -356,11 +357,7 @@ class Store:
             safe_query = sanitize_text(query, "query", INPUT_LIMITS["content"])
             if id_matches := _id_matches(records, safe_query):
                 return id_matches[: normalize_limit(limit)]
-            wanted = query_stems(safe_query)
-            now = self.clock()
-            scored = [(score(record, wanted, now), record) for record in records]
-            ranked = sorted((pair for pair in scored if pair[0] is not None), key=lambda pair: -pair[0])
-            records = [record for _, record in ranked]
+            records = self._full_matches(records, safe_query)
         return records[: normalize_limit(limit)]
 
     def search_partial(
@@ -383,6 +380,33 @@ class Store:
         scored = [(partial_score(record, wanted, now), record) for record in records]
         ranked = sorted((pair for pair in scored if pair[0] is not None), key=lambda pair: -pair[0])
         return [record for _, record in ranked][: normalize_limit(limit)]
+
+    def search_elsewhere(
+        self,
+        query: str,
+        namespace: str | None = None,
+        agent: str | None = None,
+        tags: list[str] | None = None,
+        kind: str | None = None,
+        limit: float | None = None,
+        include_private: bool = False,
+        include_closed: bool = False,
+    ) -> list[Record]:
+        """Records of every namespace but this one that hold all of the query's words, best first.
+
+        At most ELSEWHERE_LIMIT, or `limit` when that is lower. The query is only read as text, never as an id.
+        """
+        records = self._select(
+            namespace,
+            agent=agent,
+            tags=tags,
+            kind=kind,
+            include_private=include_private,
+            include_closed=include_closed,
+            elsewhere=True,
+        )
+        matches = self._full_matches(records, sanitize_text(query, "query", INPUT_LIMITS["content"]))
+        return matches[: min(ELSEWHERE_LIMIT, normalize_limit(limit))]
 
     def similar_records(self, record: Record) -> list[Record]:
         """Active records of the namespace about the same subject as `record`, best first, at most SIMILAR_LIMIT.
@@ -478,7 +502,9 @@ class Store:
         kind: str | None = None,
         include_private: bool = True,
         include_closed: bool = True,
+        elsewhere: bool = False,
     ) -> list[Record]:
+        """The records of a namespace that pass the filters, newest first; `elsewhere` selects from all the others."""
         safe_namespace = self._namespace(namespace)
         hide_private = self.visibility_filter and not include_private
         safe_agent = sanitize_text(agent, "agent", INPUT_LIMITS["agent"]) if agent else None
@@ -486,13 +512,20 @@ class Store:
         return [
             record
             for record in self._newest_first()
-            if record.namespace == safe_namespace
+            if (record.namespace != safe_namespace) == elsewhere
             and (safe_agent is None or record.agent == safe_agent)
             and (kind is None or record.kind == kind)
             and not (hide_private and record.meta.get("visibility") == "private")
             and (include_closed or is_active(record))
             and set(safe_tags) <= set(record.tags)
         ]
+
+    def _full_matches(self, records: list[Record], query: str) -> list[Record]:
+        wanted = query_stems(query)
+        now = self.clock()
+        scored = [(score(record, wanted, now), record) for record in records]
+        ranked = sorted((pair for pair in scored if pair[0] is not None), key=lambda pair: -pair[0])
+        return [record for _, record in ranked]
 
     def _apply_changes(
         self, current: Record, changes: _MemoryChanges, expected_revision: int | None, superseded: list[Record]
